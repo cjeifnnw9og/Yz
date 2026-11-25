@@ -1,0 +1,63 @@
+# ============================================================
+# Firebase SMS Dashboard Bot
+# ============================================================
+FROM python:3.11-slim
+
+# --- System env ---
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    TZ=Asia/Kolkata \
+    APP_HOME=/app \
+    DATA_DIR=/app/data
+
+# --- OS deps (minimal) ---
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        tzdata \
+        curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
+ && echo $TZ > /etc/timezone
+
+# --- Non-root user ---
+RUN useradd -m -u 1000 -s /bin/bash botuser
+
+WORKDIR ${APP_HOME}
+
+# --- Python deps (cached layer) ---
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+# --- App code ---
+COPY H.py ./
+
+# --- Persistent data dir (JSON state files) ---
+RUN mkdir -p ${DATA_DIR} && chown -R botuser:botuser ${APP_HOME}
+VOLUME ["${DATA_DIR}"]
+
+# --- Point JSON state files at the volume ---
+ENV FORCE_JOIN_FILE=${DATA_DIR}/force_join_channels.json \
+    USER_IDS_FILE=${DATA_DIR}/bot_users.json \
+    MAINTENANCE_FILE=${DATA_DIR}/maintenance_mode.json \
+    GLOBAL_FB_FILE=${DATA_DIR}/global_firebases.json \
+    GLOBAL_DEVICE_CACHE_FILE=${DATA_DIR}/global_devices_cache.json \
+    CAPTCHA_STATE_FILE=${DATA_DIR}/captcha_state.json \
+    REFERRAL_DB_FILE=${DATA_DIR}/referrals.json \
+    BOT_CONFIG_FILE=${DATA_DIR}/bot_config.json \
+    REDEEM_CODES_FILE=${DATA_DIR}/redeem_codes.json
+
+# --- Optional: pass these at runtime with `docker run -e ...` ---
+# ENV BOT_TOKEN=""
+# ENV ADMIN_IDS=""
+
+USER botuser
+
+# --- Healthcheck: process alive ---
+HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
+    CMD pgrep -f "python H.py" > /dev/null || exit 1
+
+# --- Entrypoint ---
+CMD ["python", "-u", "H.py"]
