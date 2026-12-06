@@ -27,8 +27,8 @@ from telegram.ext import (
     filters, ContextTypes,
 )
 
-BOT_TOKEN = "9237694536:AAHkLZP6w9hUS0tWOAVTFmmlYmirsmpfQRs"
-ADMIN_IDS = [1392753527]
+BOT_TOKEN = "8840768395:AAEMveqVu5PqWr_1u4tgbJ_JZY7uh0nUvWk"
+ADMIN_IDS = [8705665614]
 
 logging.basicConfig(
     level=logging.INFO,
